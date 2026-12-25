@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru"><base href="./mobile/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Договор · Эксплуатация зданий</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3f5;color:#142f40;font:16px Arial,sans-serif}
+main{max-width:530px;margin:auto;padding:20px}
+header{display:flex;align-items:center;gap:14px;margin:9px 0 23px}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:20px}
+small,footer{color:#506677;font-size:14px}
+section{padding:21px;background:white;border-radius:20px;box-shadow:0 6px 26px #173a4909;margin-bottom:16px}
+label,legend{display:block;font-weight:bold;font-size:14px}
+input,button,summary{font:inherit;border-radius:11px;padding:13px}
+input{display:block;width:100%;margin:7px 0 17px;border:1px solid #becdd3;color:inherit}
+fieldset{display:flex;gap:9px;border:0;padding:0;margin:0 0 18px}
+fieldset label{flex:1;cursor:pointer;background:#f3f6f7;border:2px solid transparent;padding:12px;border-radius:12px}
+legend{margin-bottom:7px}
+fieldset input{display:inline;width:auto;margin:0 4px 0 0;accent-color:#006c60}
+label:has(:checked){background:#e2f5ee;border-color:#08786a}
+strong{display:block;margin-top:8px;font-size:17px}
+button,summary{cursor:pointer;background:#00695e;color:white;font-weight:bold;border:0;text-align:center;width:100%}
+output{display:block;font-size:20px;font-weight:bold;overflow-wrap:anywhere;color:#00695e}
+output:not(:empty){margin-top:16px}
+article{border-top:1px solid #dde5e8;padding:12px 0;overflow-wrap:anywhere}
+#clear{color:#993922;background:white;font-size:14px;width:auto;padding:10px 0}
+nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+summary{background:white;color:#00695e}
+img{width:218px;max-width:100%;display:block;margin:auto}
+footer,details{text-align:center;line-height:1.55}
+footer{margin:16px}
+</style>
+<main>
+<header><svg width="54" height="54" viewBox="0 0 54 54"><rect width="54" height="54" rx="15" fill="#143748"/><path d="M11 42V20L28 11V42M28 22L42 17V42M7 42H47M18 24V28M18 32V36M35 26V30M35 34V38" stroke="#90eed1" stroke-width="3" fill="none"/></svg>
+<div><small>Эксплуатация зданий</small><h1>«Договор»</h1></div></header>
+<section><form id="calc">
+<label>Здание<input id="building" placeholder="Например, корпус А"></label>
+<label>Площадь, м²<input id="area" inputmode="decimal" placeholder="0,00"></label>
+<fieldset><legend>Пакет</legend>
+<label><input name="plan" type="radio" value="35" checked>Базовый<strong>35 ₽/м²</strong></label>
+<label><input name="plan" type="radio" value="62">Полный<strong>62 ₽/м²</strong></label></fieldset>
+<label>Сотрудник<input id="employee" value="Владислав"></label>
+<button>Рассчитать</button><output id="result" aria-live="polite"></output>
+</form></section>
+<section><nav><h2>История запросов</h2><button id="clear">Очистить</button></nav>
+<div id="entries"></div><small id="status"></small></section>
+<section><h2>Передача с компьютера</h2>
+<p style="margin:12px 0">Наведите камеру на серию QR-кодов в программе «Договор».</p>
+<video id="camera" playsinline muted hidden style="width:100%"></video>
+<button id="scan" type="button">Начать передачу</button>
+<p id="notice" role="status" style="margin:10px 0"></p>
+<button id="apply" disabled style="opacity:0.85">Применить данные</button></section>
+<details><summary id="showlog">Журнал</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left" id="log"></pre></details>
+<details><summary>QR-код приложения</summary>
+<img src="app.png" alt="Открыть на телефоне"><a href="https://v159ru55-glitch.github.io/dogovor/">Открыть приложение</a>
+<p><a href="repo.png">QR-код проекта на GitHub</a></p></details>
+<footer>Наймушин Владислав Николаевич<br><a href="https://github.com/v159ru55-glitch/dogovor">Проект на GitHub</a></footer>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const form=byId('calc'), result=byId('result'), entries=byId('entries')
+let records=[], journal=[]
+try{
+ records=JSON.parse(localStorage.getItem('dogovor.history')||'[]')
+ journal=JSON.parse(localStorage.getItem('dogovor.log')||'[]')
+}catch{byId('status').textContent='Хранилище недоступно'}
+function draw(){
+ entries.replaceChildren()
+ for(const line of records.slice().reverse()){
+  const row=document.createElement('article')
+  row.textContent=line
+  entries.append(row)
+ }
+ if(!records.length) entries.textContent='Пока нет расчётов'
+}
+function save(event){
+ journal.push(new Date().toLocaleString('ru-RU')+' '+event)
+ try{
+  localStorage.setItem('dogovor.history',JSON.stringify(records))
+  localStorage.setItem('dogovor.log',JSON.stringify(journal))
+  byId('status').textContent='Сохранено в этом браузере'
+ }catch{byId('status').textContent='Не удалось сохранить данные на устройстве'}
+ draw()
+}
+function calculate(text,rate){
+ const value=text.trim().replace(',','.')
+ if(!/^[+]?(?:\d+\.?\d*|\.\d+)$/.test(value))return
+ const [whole,fraction='']=value.split('.')
+ const scale=10n**BigInt(fraction.length)
+ const sum=BigInt(whole+fraction)*BigInt(rate)
+ if(!sum||sum>79228162514264337593543950335n*scale)return
+ const decimals=String(sum%scale).padStart(fraction.length,'0').replace(/0+$/,'')
+ return String(sum/scale)+(decimals?','+decimals:'')
+}
+form.oninput=()=>result.textContent=''
+form.onsubmit=e=>{
+ e.preventDefault()
+ const building=byId('building').value.trim(),rate=form.elements.plan.value
+ const amount=calculate(byId('area').value,rate)
+ const name=byId('employee').value.trim()
+ if(!building||!amount){
+  result.textContent='Ввод не принят'
+  save('ERROR '+name+' — Ввод не принят')
+  return
+ }
+ result.textContent='Договор посчитан: '+amount+' ₽'
+ const line=[new Date().toLocaleString('ru-RU'),name,building,byId('area').value+' м²',rate==='35'?'Базовый':'Полный',amount+' ₽'].filter(Boolean).join(' · ')
+ records.push(line)
+ save('INFO '+line)
+}
+byId('clear').onclick=()=>{
+ if(confirm('Очистить историю запросов на этом устройстве?')){
+  records=[]
+  result.textContent=''
+  save('INFO История очищена')
+ }
+}
+draw()
+</script><script src="jsQR.js"></script><script src="scan.js"></script></html>
