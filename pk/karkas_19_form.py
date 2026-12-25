@@ -91,9 +91,18 @@ class MainWindow(tk.Tk):
     def open_qr(self):
         from pathlib import Path
         popup = tk.Toplevel(self)
-        popup.title("Открыть на телефоне")
-        popup.image = tk.PhotoImage(file=str(Path(__file__).with_name("app.png"))).subsample(2)
-        ttk.Label(popup, image=popup.image).pack()
+        popup.title("QR-коды · Договор")
+        popup.resizable(False, False)
+        book = ttk.Notebook(popup)
+        book.pack(padx=16, pady=16)
+        popup.images = []
+        for filename, title in [("app.png", "Открыть на телефоне"), ("repo.png", "Проект на GitHub")]:
+            tab = ttk.Frame(book, padding=12)
+            book.add(tab, text=title)
+            image = tk.PhotoImage(file=str(Path(__file__).with_name(filename))).subsample(2)
+            popup.images.append(image)
+            ttk.Label(tab, image=image).pack()
+            ttk.Label(tab, text="Наведите камеру телефона на QR-код").pack(pady=8)
 
     def clear_result(self, *_):
         self.result.set("")
